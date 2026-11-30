@@ -9,6 +9,7 @@ AI coding skills for documentation-driven development. Keep your project docs al
 | `/brief` | Pre-task briefing — discovers relevant project docs, extracts applicable rules, and proposes an aligned implementation plan before any code is written |
 | `/debrief` | Post-task debrief — reviews code changes against project docs, proposes updates for new patterns or convention changes, and runs a doc health check |
 | `/setup-docs` | Bootstraps or audits the `docs/` folder structure — explores the codebase, interviews you about conventions, and builds documentation incrementally |
+| `/audit-axes` | Audits every cross-cutting axis for rules that each hold but conflict together, with no change set needed — puts each conflict to you with its resolutions; `/debrief` runs it as its axis audit |
 
 ## Install
 
@@ -55,7 +56,7 @@ Each folder has an `_index.md` with entries and summaries. Files are kebab-case,
 
 **Everything under `docs/` is read and checked.** The skills read every Markdown file there, in folders they did not create too, and check it against each change. New rules go to the docs the skills maintain, as a rule with its **Why:**. A folder you maintain yourself, such as ADRs in `docs/decisions/`, follows the docs contract's structure, and debrief keeps a frozen record as it is, with a one-line verdict, when the code has moved past it.
 
-The root `_index.md` also holds a **cross-cutting axes** list — concerns whose rules span multiple docs (data lifecycle, caching, auth, time handling, etc.), bootstrapped by `/setup-docs` and confirmed by you. Each `/debrief` audits one axis across the whole corpus — chosen from the diff when it implicates one, otherwise least-recently-audited, or named explicitly in the `/debrief` arguments — to catch rules that are individually correct but coexist badly (e.g. a caching TTL that violates a data-deletion SLA). Single-topic docs keep per-task reading cheap, but that same fragmentation hides conflicts between files; the rotating audit is the counterweight.
+The root `_index.md` also holds a **cross-cutting axes** list — concerns whose rules span multiple docs (data lifecycle, caching, auth, time handling, etc.), bootstrapped by `/setup-docs` and confirmed by you. Each `/debrief` audits every axis across the whole corpus, through `/audit-axes` in a subagent, to catch rules that are individually correct but coexist badly (e.g. a caching TTL that violates a data-deletion SLA); the sweep raises each axis as a finding, so none is skipped. Run `/audit-axes` on its own to audit the docs with no change at all. Single-topic docs keep per-task reading cheap, but that same fragmentation hides conflicts between files; the axis audit is the counterweight.
 
 **Start with `/setup-docs`** to bootstrap this structure for a new project, then use `/brief` before tasks and `/debrief` after.
 

@@ -25,7 +25,7 @@ docs/
 - An `_index.md` in every folder, each entry with a summary so an agent can triage without opening files
 - Kebab-case, single-topic files of at most 150 lines, cross-referenced across categories
 - **Why:** annotations where the docs contract requires them: on a rule that replaces another or departs from a common default
-- A `## Cross-cutting axes` section in the root index, which `/debrief` audits one axis per run
+- A `## Cross-cutting axes` section in the root index, which `/debrief` and `/audit-axes` audit in full
 - A migration proposal for conventions that live in `CLAUDE.md` but belong in `docs/`
 
 ## The detector's interface

@@ -10,11 +10,14 @@
 #   doc-sweep.sh --scope [--base <rev>]   Step 1: pick the base, print it and the change stat
 #   doc-sweep.sh [--base <rev>]           the sweep: digest on stdout, full report in a file
 #   doc-sweep.sh --verdicts [- | <file>]  add verdicts (from stdin with -), then check every
-#                                         finding of this debrief has one
+#                                         finding of this debrief has one; an axis (A)
+#                                         verdict names the rules it compared, by file:line,
+#                                         and a Why (W) verdict the source of its reason
 #   doc-sweep.sh --mark [--accept-unjudged]
 #                                         record HEAD as the next debrief's base; refused
-#                                         while a finding of this debrief has no verdict,
-#                                         unless the user accepts it unjudged
+#                                         while a finding of this debrief has no verdict, or
+#                                         an axis is not dated today, unless the user
+#                                         accepts it
 #   DOC_SWEEP_DIR=docs                    docs root (default: docs)
 #   DOC_SWEEP_BUDGET=20000                digest size cap in bytes
 #
@@ -32,7 +35,8 @@
 #
 # Exit: 0 report printed, or every finding judged; 1 setup (not a git repo,
 # no docs dir, bad --base, bad usage); 2 a finding has no verdict or a verdict
-# has no reason, from --verdicts or --mark; 3 --verdicts when no sweep has run
+# has no reason, from --verdicts or --mark, or --mark while an axis is not
+# dated today; 3 --verdicts when no sweep has run
 # in this worktree, or --scope when nothing changed since the base; 4 --scope
 # when the only base is the HEAD~5 guess. Each verdict and refusal names its
 # exit code.
@@ -49,10 +53,29 @@ MAX_TERMS=40
 MAX_CODE_TERMS=200
 # New claims: the rule lines the change added, each checked against the code by its verdict.
 MAX_CLAIMS=40
+# Why lines: each **Why:** the change added, judged on where its reason comes from.
+MAX_WHYS=40
 DIGEST_HITS=8
 REPORT_HITS=50
 
 die() { echo "doc-sweep: $1"; exit 1; }
+
+# --- axes lines (identical block in debrief/scripts/doc-sweep.sh and audit-axes/scripts/axes-scout.sh; scripts/check-shared-blocks.sh fails on drift) ---
+# needs from the caller: DOCS_DIR. axes_lines prints each axis of $DOCS_DIR/_index.md as
+# '<name><tab><last audited>'; stale_axes names each axis not dated today, exiting 2 if any.
+axes_lines() {
+  [ -f "$DOCS_DIR/_index.md" ] || return 0
+  awk '/last audited:/ {
+    l = $0; sub(/^[ \t]*[-*][ \t]*/, "", l); n = l; sub(/:.*/, "", n)
+    d = l; sub(/.*last audited:[ \t]*/, "", d); sub(/[ \t].*/, "", d)
+    print n "\t" d }' "$DOCS_DIR/_index.md"
+}
+stale_axes() {
+  axes_lines | awk -F'\t' -v t="$(date +%F)" '
+    $2 != t { printf "STALE AXIS  %s  last audited %s, not today (%s)\n", $1, $2, t; n++ }
+    END { exit (n ? 2 : 0) }'
+}
+# --- end axes lines ---
 
 ROOT="$(git rev-parse --show-toplevel 2>/dev/null)" || die "not inside a git repository; run from the project repo"
 cd "$ROOT" || die "cannot enter $ROOT"
@@ -81,21 +104,29 @@ done
 
 # ---- the verdict check: every finding of this debrief needs '<ID> FIX|JUSTIFY <reason>'.
 # Lines from every --verdicts call of this debrief count; the latest line for an ID wins.
+# An axis (A) verdict also names the rules it compared, by file:line, or says the axis has
+# no rule yet: an audit that names nothing it read is not an audit. A Why (W) verdict names
+# where the reason comes from: a file:line, a commit, the user, or "reason not recorded".
 check_verdicts() {
   touch "$VERDICTS"
   awk -F'\t' -v vf="$VERDICTS" '
     BEGIN {
       while ((getline line < vf) > 0) {
-        if (!match(line, /[TRFSN]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f](-[0-9]+)?/)) continue
+        if (!match(line, /[TRFSNWA]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f](-[0-9]+)?/)) continue
         id = substr(line, RSTART, RLENGTH); rest = substr(line, RSTART + RLENGTH)
         if (!match(toupper(rest), /^[^A-Z]*(FIX|JUSTIFY)/)) continue
         why = substr(rest, RLENGTH + 1); gsub(/^[^A-Za-z0-9]+/, "", why)
         seen[id] = 1; reason[id] = (length(why) > 0)
+        cite[id] = (why ~ /\.md:[0-9]+/ || tolower(why) ~ /^no rule/)
+        lw = tolower(why)
+        src[id] = (why ~ /[A-Za-z0-9_\/-]+\.[A-Za-z0-9]+:[0-9]+/ || lw ~ /commit|the user|reason not recorded/ || lw ~ /[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]/)
       }
     }
     { n++
       if (!($1 in seen))   { print "UNJUDGED   " $1 "  " $2; bad++ }
-      else if (!reason[$1]) { print "NO REASON  " $1 "  the verdict must say what changed or why it stays"; bad++ } }
+      else if (!reason[$1]) { print "NO REASON  " $1 "  the verdict must say what changed or why it stays"; bad++ }
+      else if ($1 ~ /^A-/ && !cite[$1]) { print "NO RULES   " $1 "  an axis verdict names the rules it compared, by file:line, or starts \"no rule\""; bad++ }
+      else if ($1 ~ /^W-/ && !src[$1]) { print "NO SOURCE  " $1 "  a Why verdict names where its reason comes from: a file:line, a commit, the user, or \"reason not recorded\""; bad++ } }
     END {
       if (n == 0) print "doc-sweep: no sweep of this debrief raised a finding; nothing to judge (exit 0)"
       else if (bad) printf "doc-sweep: %d of the %d findings of this debrief lack a verdict; send one line per ID above with --verdicts - (exit 2)\n", bad, n
@@ -108,6 +139,10 @@ check_verdicts() {
 if [ "$MODE" = mark ]; then
   if [ -f "$FINDINGS" ] && [ "$ACCEPT" = 0 ]; then
     check_verdicts || { echo "doc-sweep: --mark refused: judge the findings above first; only the user can accept them unjudged, with --mark --accept-unjudged (exit 2)"; exit 2; }
+  fi
+  # Every axis is audited on every debrief, so each one's date is today's.
+  if [ "$ACCEPT" = 0 ]; then
+    stale_axes || { echo "doc-sweep: --mark refused: every axis is audited on every debrief; set each axis above to last audited: $(date +%F) in $DOCS_DIR/_index.md, then mark again; only the user can accept them undated, with --mark --accept-unjudged (exit 2)"; exit 2; }
   fi
   git rev-parse HEAD > "$MARK" || die "cannot write $MARK"
   rm -f "$PENDING" "$VERDICTS" "$FINDINGS"
@@ -444,8 +479,28 @@ head -n "$MAX_CLAIMS" "$TMP/claims" | while IFS="$(printf '\t')" read -r f n c; 
   printf '%s  %s:%s  %s\n' "$LAST_ID" "$f" "$n" "$(printf '%s' "$c" | cut -c1-160)" >> "$TMP/s5"
 done
 
-# ---- 6. cross-cutting axes, for the axis audit (not findings)
-grep -n -iE 'last audited:' "$DOCS_DIR/_index.md" 2>/dev/null > "$TMP/axes" || true
+# ---- 5w. Why lines: every **Why:** the change added. Its text stays out of the terms and the
+# claims, as history; its own verdict names where the reason comes from, so a Why that links
+# to a reason, or restates what changed, is caught by the source it cannot name.
+: > "$TMP/s5w"
+awk -F'\t' '$1 !~ /(^|\/)_index\.md$/ { i = index($3, "**Why:**"); if (!i) next
+    w = substr($3, i + 8); gsub(/^[ \t]+|[ \t]+$/, "", w); print $1 "\t" $2 "\t" w }' "$TMP/claims_raw" > "$TMP/whys"
+NWHYS="$(awk 'END { print NR }' "$TMP/whys")"
+head -n "$MAX_WHYS" "$TMP/whys" | while IFS="$(printf '\t')" read -r f n w; do
+  finding W "why:$f:$w" "$f:$n gives the reason: $w"
+  printf '%s  %s:%s  Why: %s\n' "$LAST_ID" "$f" "$n" "$(printf '%s' "$w" | cut -c1-160)" >> "$TMP/s5w"
+done
+
+# ---- 6. cross-cutting axes: every axis is audited on every debrief, so each is a finding,
+# judged once its rules are compared and dated today before the mark
+TODAY="$(date +%F)"
+: > "$TMP/s6"
+axes_lines > "$TMP/axes"
+while IFS="$(printf '\t')" read -r name date; do
+  [ -n "$name" ] || continue
+  finding A "axis:$name" "axis '$name' needs its audit: every rule on it compared, then dated $TODAY"
+  printf '%s  axis: %s · last audited: %s\n' "$LAST_ID" "$name" "$date" >> "$TMP/s6"
+done < "$TMP/axes"
 
 # Two findings with one key would share an ID; number the repeats.
 awk -F'\t' 'BEGIN { OFS = "\t" } { c[$1]++; if (c[$1] > 1) $1 = $1 "-" c[$1]; print }' "$F" > "$TMP/this"
@@ -455,8 +510,8 @@ touch "$FINDINGS"
 awk -F'\t' 'FILENAME == ARGV[1] { had[$1]; print; next } !($1 in had)' "$FINDINGS" "$TMP/this" > "$TMP/all" && cat "$TMP/all" > "$FINDINGS"
 NTHIS="$(awk 'END { print NR }' "$TMP/this")"; NALL="$(awk 'END { print NR }' "$FINDINGS")"
 # The section files carry the unnumbered IDs; renumber repeats there the same way.
-for s in s1d s1r s2 s3 s4 s5; do
-  awk '{ if (match($0, /^[TRFSN]-[0-9a-f]+/)) { id = substr($0, 1, RLENGTH); c[id]++; if (c[id] > 1) $0 = id "-" c[id] substr($0, RLENGTH + 1) } print }' "$TMP/$s" > "$TMP/$s.n"
+for s in s1d s1r s2 s3 s4 s5 s5w s6; do
+  awk '{ if (match($0, /^[TRFSNWA]-[0-9a-f]+/)) { id = substr($0, 1, RLENGTH); c[id]++; if (c[id] > 1) $0 = id "-" c[id] substr($0, RLENGTH + 1) } print }' "$TMP/$s" > "$TMP/$s.n"
 done
 count() { grep -c "^$1-" "$TMP/this" | tr -d ' '; }
 
@@ -466,7 +521,7 @@ both "base: $(short "$BASE")  ($SRC)"
 [ -n "$SKIPPED" ] && both "note: $SKIPPED"
 SWEPT="$DOCS_DIR"; [ -d "$DOCS_DIR" ] || SWEPT="no $DOCS_DIR folder"; [ -n "$ROOTDOCS" ] && SWEPT="$SWEPT +$ROOTDOCS"
 both "docs: $SWEPT   doc lines changed since base: -$(wc -l < "$TMP/removed" | tr -d ' ') +$(wc -l < "$TMP/added" | tr -d ' ')   full report: $REPORT"
-both "findings: $(count T) retired-term, $(count R) referrer, $(count F) freshness, $(count S) structure, $(count N) new-claim; each needs a verdict (see the end)"
+both "findings: $(count T) retired-term, $(count R) referrer, $(count F) freshness, $(count S) structure, $(count N) new-claim, $(count W) why, $(count A) axis; each needs a verdict (see the end)"
 [ "$NALL" -gt "$NTHIS" ] && both "this debrief: $NALL findings across its sweeps; $((NALL - NTHIS)) raised earlier still need a verdict, though this sweep no longer shows them"
 both "" "== 1. RETIRED TERMS ($NTERMS of $NCAND candidates checked: up to $MAX_TERMS from the docs, phrases and acronyms first, then words most removed; up to $MAX_CODE_TERMS names from the code diff) =="
 if [ -s "$TMP/s1d.n" ]; then cat "$TMP/s1d.n" >> "$D"; cat "$TMP/s1r.n" >> "$REPORT"; else both "(no corpus hits for any candidate)"; fi
@@ -498,8 +553,11 @@ if [ "$NCLAIMS" -gt "$MAX_CLAIMS" ]; then
   both "(+$((NCLAIMS - MAX_CLAIMS)) more added lines past the cap of $MAX_CLAIMS, with no ID; they are listed in the full report: check them as well)"
   rp "added lines past the cap:"; tail -n +"$((MAX_CLAIMS + 1))" "$TMP/claims" | awk -F'\t' '{ print "    " $1 ":" $2 "  " $3 }' >> "$REPORT"
 fi
-both "" "== 6. CROSS-CUTTING AXES in $DOCS_DIR/_index.md (for the axis audit; not findings) =="
-if [ -s "$TMP/axes" ]; then cat "$TMP/axes" >> "$D"; cat "$TMP/axes" >> "$REPORT"; else both "(no 'last audited:' lines; the axis audit creates the section)"; fi
+both "" "== 6. WHY LINES ($NWHYS the change added; name where each reason comes from: JUSTIFY with the file:line, commit, or user words that give it, or 'reason not recorded'; FIX a Why that gives no reason) =="
+if [ -s "$TMP/s5w.n" ]; then cat "$TMP/s5w.n" >> "$D"; cat "$TMP/s5w.n" >> "$REPORT"; else both "(no Why lines added)"; fi
+[ "$NWHYS" -gt "$MAX_WHYS" ] && both "(+$((NWHYS - MAX_WHYS)) more Why lines past the cap of $MAX_WHYS, with no ID: check them as well)"
+both "" "== 7. CROSS-CUTTING AXES in $DOCS_DIR/_index.md (today: $TODAY; audit every axis: JUSTIFY naming the rules compared, by file:line, or FIX the conflict; then date each $TODAY) =="
+if [ -s "$TMP/s6.n" ]; then cat "$TMP/s6.n" >> "$D"; cat "$TMP/s6.n" >> "$REPORT"; else both "(no 'last audited:' lines; the axis audit creates the section)"; fi
 END="== END SWEEP — judge every finding ID, one line each: '<ID> FIX <what changed>' or '<ID> JUSTIFY <reason>', sent with: doc-sweep.sh --verdicts - <<'EOF' ... EOF; grep the session-decision terms the diff cannot know =="
 rp "" "$END"
 

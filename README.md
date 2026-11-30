@@ -6,7 +6,7 @@ A collection of AI coding skills organized by skill group. Each group is a cohes
 
 | Group | Skills | Description |
 |-------|--------|-------------|
-| [doc-driven-dev](./doc-driven-dev/) | `/brief`, `/debrief`, `/setup-docs` | Keep docs aligned with code |
+| [doc-driven-dev](./doc-driven-dev/) | `/brief`, `/debrief`, `/setup-docs`, `/audit-axes` | Keep docs aligned with code |
 | [git](./git/) | `/git-commit`, `/git-create-pr` | Commits that each stand alone, and pull requests written from the diff |
 | [scope-shaping](./scope-shaping/) | `/sweep` | Widen narrowly-stated tasks to cover related work in the same domain |
 
@@ -66,6 +66,7 @@ skills/
 ├── doc-driven-dev/              # skill group
 │   ├── README.md
 │   └── skills/
+│       ├── audit-axes/
 │       ├── brief/
 │       ├── debrief/
 │       └── setup-docs/

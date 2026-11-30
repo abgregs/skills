@@ -3,12 +3,12 @@
 #
 # Regression cases for the doc-driven-dev detectors: brief's doc-scout.sh,
 # debrief's doc-sweep.sh (the base, the term cap, findings and --verdicts,
-# structure, the digest budget), and setup-docs's docs-audit.sh, plus the
-# docs contract they share. Lives here, not in a skill folder, because the
+# the axes, structure, the digest budget), audit-axes's axes-scout.sh, and
+# setup-docs's docs-audit.sh, plus the docs contract they share. Lives here, not in a skill folder, because the
 # skills CLI copies a skill's whole folder to every user who installs it.
 #
-# Each case runs in a throwaway repo under $TMPDIR. DOC_SCOUT, DOC_SWEEP, and
-# DOCS_AUDIT point the suite at other copies of the scripts, so a deliberately
+# Each case runs in a throwaway repo under $TMPDIR. DOC_SCOUT, DOC_SWEEP,
+# AXES_SCOUT, and DOCS_AUDIT point the suite at other copies of the scripts, so a deliberately
 # broken copy shows which cases turn red without editing the real one.
 #
 # Usage: bash scripts/test-doc-driven-dev.sh   (exit 1 on any failing case)
@@ -19,6 +19,7 @@ G="$REPO/doc-driven-dev/skills"
 SCOUT="${DOC_SCOUT:-$G/brief/scripts/doc-scout.sh}"
 SWEEP="${DOC_SWEEP:-$G/debrief/scripts/doc-sweep.sh}"
 AUDIT="${DOCS_AUDIT:-$G/setup-docs/scripts/docs-audit.sh}"
+AXSCOUT="${AXES_SCOUT:-$G/audit-axes/scripts/axes-scout.sh}"
 W="$(mktemp -d "${TMPDIR:-/tmp}/test-doc-driven-dev.XXXXXX")"
 PASS=0; FAILS=0
 trap '[ "$FAILS" = 0 ] && rm -rf "$W" || echo "kept $W for inspection"' EXIT
@@ -118,7 +119,7 @@ printf -- '- [a.md](a.md): the doc that renames\n- [b.md](b.md): the doc that la
 echo 'its folder is a `workspace` row' > docs/a.md; echo "a workspace can be archived" > docs/b.md; echo 'a workspace has an owner. **Why:** a workspace replaced the team' > docs/c.md; commit base
 printf 'its folder is a `folders` row\n  **Why:** replaces the `workspace` table; reason not recorded.\n' > docs/a.md; commit rename
 t "sweep: a Why: line naming the old term does not hide a doc that still uses it" 0 bash "$SWEEP" --base HEAD~1
-has 'term: workspace'; has 'docs/b.md'; lacks 'docs/a.md:2'; ok
+has 'term: workspace'; has 'docs/b.md'; lacks '^    docs/a.md:2:'; ok
 printf 'a folder can be archived\n  **Why:** replaces workspace; reason not recorded.\n' > docs/b.md; commit lagging
 t "sweep: rule text before a Why: on the same line still counts as a use" 0 bash "$SWEEP" --base HEAD~2
 has 'term: workspace  \(1 hits\)'; has 'docs/c.md:1:'; lacks '^    docs/b.md:[0-9]'; ok
@@ -376,6 +377,63 @@ for id in $(findings | cut -f1); do echo "$id FIX reworded b.md"; done | bash "$
 t "sweep: --mark passes once every finding of the debrief is judged" 0 bash "$SWEEP" --mark
 has 'mark set at'; ok
 
+# ============================== Why lines: each one judged on where its reason comes from
+
+# A Why that links to a reason, or restates what changed, passed every check while no check
+# read a Why: each Why line the change adds is now a finding whose verdict names its source.
+repo sweep-whys; mkdir -p docs
+printf -- '- [a.md](a.md): tokens\n- [b.md](b.md): endpoints\n' > docs/_index.md
+echo "session tokens last 30 days" > docs/a.md; echo "send the session token" > docs/b.md; commit base
+printf 'bearer tokens last 15 minutes\n  **Why:** a leaked session token stayed valid for a month.\n' > docs/a.md
+printf 'send the bearer token\n  **Why:** see [a](a.md) for the token model.\n' > docs/b.md; commit change
+bash "$SWEEP" --scope --base HEAD~1 > /dev/null
+t "whys: each Why line the change added is a W finding, with its file and line" 0 bash "$SWEEP"
+has 'W-[0-9a-f]{4}  docs/a.md:2  Why: a leaked session token'; has 'W-[0-9a-f]{4}  docs/b.md:2  Why: see \[a\]'
+has ' 2 why,'; lacks 'N-.*leaked session token'; ok
+WIDS="$(findings | cut -f1 | grep '^W-')"; XIDS="$(findings | cut -f1 | grep -v '^W-')"
+{ for id in $XIDS; do echo "$id JUSTIFY still holds"; done; for id in $WIDS; do echo "$id JUSTIFY the reason is sound"; done; } > "$W/v-whys-bare"
+t "whys: a Why verdict that names no source is refused" 2 bash "$SWEEP" --verdicts "$W/v-whys-bare"
+for id in $WIDS; do has "NO SOURCE  $id"; done; ok
+{ for id in $XIDS; do echo "$id JUSTIFY still holds"; done
+  echo "$(printf '%s\n' $WIDS | head -1) JUSTIFY the reason is the one docs/a.md:1 replaced it for, from the user"
+  echo "$(printf '%s\n' $WIDS | tail -1) FIX gave no reason, only a link: now reason not recorded"; } > "$W/v-whys"
+t "whys: a Why verdict naming a file:line, the user, or reason not recorded passes" 0 bash "$SWEEP" --verdicts "$W/v-whys"
+has 'all [0-9]+ findings of this debrief judged'; ok
+{ for id in $XIDS; do echo "$id JUSTIFY still holds"; done; for id in $WIDS; do echo "$id JUSTIFY sends land at 08:00 local"; done; } > "$W/v-whys-time"
+t "whys: a clock time is not a file:line" 2 bash "$SWEEP" --verdicts "$W/v-whys-time"
+has 'NO SOURCE'; ok
+
+# ============================== axes: every axis audited on every debrief
+
+# An axis left out of the audit is a conflict left unseen, and the agent choosing which axes
+# to audit is what let one go: every axis is a finding, its verdict names the rules it
+# compared, and the mark waits until every axis is dated today.
+repo sweep-axes; mkdir -p docs
+TODAY="$(date +%F)"
+printf '# Docs\n\n- [a.md](a.md): caching rules\n\n## Cross-cutting axes\n- data lifecycle: how user data is kept and deleted · last audited: never\n- sharing: who can see a list · last audited: 2026-01-01\n' > docs/_index.md
+echo "cache lists for an hour" > docs/a.md; commit base
+echo "cache lists for ten minutes" > docs/a.md; commit change
+bash "$SWEEP" --scope --base HEAD~1 > /dev/null
+t "axes: the sweep raises an A finding for every axis, the untouched one too" 0 bash "$SWEEP"
+has 'A-[0-9a-f]{4}  axis: data lifecycle · last audited: never'; has 'A-[0-9a-f]{4}  axis: sharing · last audited: 2026-01-01'
+has "today: $TODAY"; has ' 2 axis;'; ok
+AIDS="$(findings | cut -f1 | grep '^A-')"; OIDS="$(findings | cut -f1 | grep -v '^A-')"
+{ for id in $OIDS; do echo "$id JUSTIFY still holds"; done; for id in $AIDS; do echo "$id JUSTIFY the rules compose"; done; } > "$W/v-axes-bare"
+t "axes: an axis verdict that names no rule by file:line is refused" 2 bash "$SWEEP" --verdicts "$W/v-axes-bare"
+for id in $AIDS; do has "NO RULES   $id"; done; ok
+{ for id in $OIDS; do echo "$id JUSTIFY still holds"; done
+  echo "$(printf '%s\n' $AIDS | head -1) JUSTIFY compared docs/a.md:1 with the deletion rule; they compose"
+  echo "$(printf '%s\n' $AIDS | tail -1) JUSTIFY no rule on this axis yet"; } > "$W/v-axes"
+t "axes: an axis verdict citing file:line, or saying there is no rule, passes" 0 bash "$SWEEP" --verdicts "$W/v-axes"
+has 'all [0-9]+ findings of this debrief judged'; ok
+AMARK="$(git rev-parse --git-common-dir)/doc-sweep-mark"
+t "axes: --mark is refused while an axis is not dated today, every judged finding notwithstanding" 2 bash "$SWEEP" --mark
+has 'STALE AXIS  data lifecycle  last audited never'; has 'STALE AXIS  sharing  last audited 2026-01-01'; has '--mark refused'
+[ -f "$AMARK" ] && why "the mark was written anyway"; ok
+sed -i.bak "s/last audited: .*/last audited: $TODAY/" docs/_index.md && rm -f docs/_index.md.bak
+t "axes: --mark passes once every axis is dated today" 0 bash "$SWEEP" --mark
+has 'mark set at'; [ -f "$AMARK" ] || why "no mark written"; ok
+
 # ============================== the digest budget
 
 repo sweep-budget; mkdir -p docs
@@ -387,6 +445,28 @@ t "sweep: an over-budget digest is cut, and says where the rest is" 0 env DOC_SW
 size_under 3800; has 'DIGEST CUT at 3000'; has 'END SWEEP'; ok
 t "sweep: the full report holds every finding ID" 0 bash -c 'r="$(git rev-parse --absolute-git-dir)"; n=0; for id in $(cut -f1 "$r/doc-sweep-findings"); do grep -q "^$id " "$r/doc-sweep-report.txt" || n=$((n + 1)); done; echo "missing $n"'
 has '^missing 0$'; ok
+
+# ============================== axes-scout (audit-axes)
+
+# The scout is what keeps the audit from skipping an axis or the doc that holds its rule:
+# every axis listed, each with the files and lines its terms reach, stems included.
+repo axscout; mkdir -p docs/architecture docs/conventions
+printf '# Docs\n\n- [architecture/](architecture/_index.md): how it fits\n- [conventions/](conventions/_index.md): how code is written\n\n## Cross-cutting axes\n- data lifecycle: how user data is kept and deleted · last audited: never\n- time handling: how timestamps are stored · last audited: 2026-01-01\n' > docs/_index.md
+printf -- '- [lifecycle.md](lifecycle.md): what is removed, and when\n' > docs/architecture/_index.md
+printf '# Lifecycle\n\n- Account deletion removes every copy within 5 minutes.\n' > docs/architecture/lifecycle.md
+printf -- '- [time.md](time.md): timestamps\n- [style.md](style.md): indents\n' > docs/conventions/_index.md
+printf '# Time\n\n- Store timestamps in UTC.\n' > docs/conventions/time.md
+printf '# Style\n\n- Two-space indents.\n' > docs/conventions/style.md
+commit
+t "axes-scout: lists every axis, and where its terms appear, a stem finding 'deletion' for 'deleted'" 0 bash "$AXSCOUT"
+has '^- data lifecycle: how user data is kept and deleted · last audited: never'; has '^- time handling: how timestamps are stored'
+has 'docs/architecture/lifecycle.md  [0-9]+ terms?  lines [0-9,]*3'; has '      3: - Account deletion removes'
+has 'docs/conventions/time.md  [0-9]+ terms?  lines'; has '^ +3  docs/conventions/style.md'; has 'END AXES SCOUT'; ok
+t "axes-scout: --check-dates names each axis not dated today and exits 2" 2 bash "$AXSCOUT" --check-dates
+has 'STALE AXIS  data lifecycle  last audited never'; has 'STALE AXIS  time handling  last audited 2026-01-01'; ok
+sed -i.bak "s/last audited: .*/last audited: $(date +%F)/" docs/_index.md && rm -f docs/_index.md.bak
+t "axes-scout: --check-dates passes once every axis is dated today" 0 bash "$AXSCOUT" --check-dates
+has 'every axis is dated'; ok
 
 # ============================== docs-audit (setup-docs)
 
@@ -406,10 +486,10 @@ has 'not a git repository'; ok
 # ============================== the docs contract the skills share
 
 cd "$REPO" || exit 1
-t "contract: the shared blocks match across the three skills and two scripts" 0 bash scripts/check-shared-blocks.sh
+t "contract: the shared blocks match across the four skills and three scripts" 0 bash scripts/check-shared-blocks.sh
 lacks 'DRIFT'; ok
 LIMIT="$(sed -n 's/^DOCS_MAX_LINES=\([0-9]*\)$/\1/p' "$SWEEP" | head -1)"
-t "contract: the SKILL.md limit is the scripts' DOCS_MAX_LINES" 0 grep -c "at most $LIMIT lines" "$G/brief/SKILL.md" "$G/debrief/SKILL.md" "$G/setup-docs/SKILL.md"
+t "contract: the SKILL.md limit is the scripts' DOCS_MAX_LINES" 0 grep -c "at most $LIMIT lines" "$G/brief/SKILL.md" "$G/debrief/SKILL.md" "$G/setup-docs/SKILL.md" "$G/audit-axes/SKILL.md"
 lacks ':0$'; ok
 
 echo

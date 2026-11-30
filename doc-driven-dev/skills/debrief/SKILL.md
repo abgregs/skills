@@ -37,8 +37,8 @@ docs/
 |---|---|---|
 | `--scope [--base <rev>]` | Step 1: picks the base this debrief compares against, prints it with the commits, change stat, and untracked files since | 0; 1 when not in a git repo or `<rev>` is not a commit; 3 nothing changed since the base; 4 no reliable base |
 | no flag | Step 5 and Step 6: the sweep. A digest with the findings first, each under an ID, and the full report at the path it prints | 0; 1 when there is no `docs/`, `CLAUDE.md`, or `AGENTS.md` (set `DOC_SWEEP_DIR` when the docs live elsewhere) |
-| `--verdicts -` | Step 5 and Step 6: adds the verdict lines it reads on stdin to this debrief's, then checks every finding of this debrief has one, including those a later sweep no longer shows | 0 all judged; 2 a finding has no verdict or no reason, each named; 3 no sweep has run in this worktree |
-| `--mark` | the end: records HEAD as the next debrief's base | 0; 2 refused while a finding of this debrief has no verdict, each named |
+| `--verdicts -` | Step 5 and Step 6: adds the verdict lines it reads on stdin to this debrief's, then checks every finding of this debrief has one, including those a later sweep no longer shows | 0 all judged; 2 a finding has no verdict or no reason, an axis verdict names no rule, or a Why verdict names no source, each named; 3 no sweep has run in this worktree |
+| `--mark` | the end: records HEAD as the next debrief's base | 0; 2 refused while a finding of this debrief has no verdict, or an axis is not dated today, each named |
 
 Read every digest whole, never through `head`, `sed`, or `grep`. When it says it was cut, it names the sections it left out: read those in the full report it names. Every verdict result ends with its exit code in parentheses, so there is no need to echo `$?`.
 
@@ -61,7 +61,7 @@ Review even a small change: one renamed term can leave a doc wrong.
 
 For each relevant doc, assess:
 - **Still accurate?** Does the doc still correctly describe how things work after these changes?
-- **Still complete?** Are there new patterns, conventions, or rule changes the changes introduced that aren't documented, including the **Why:** for any rule that replaces an existing one?
+- **Still complete?** Are there new patterns, conventions, or rule changes the changes introduced that aren't documented, including the **Why:** a replacement needs (see Step 3)?
 - **Still relevant?** Did the changes make any documented convention obsolete?
 
 ### Step 3: Propose doc updates
@@ -75,7 +75,7 @@ Classify each proposed update as one of:
 
 The classification and the contract's **Why:** triggers decide the line:
 
-- **Replacement**: a **Why:** is required. An agent meeting old code, a partial migration, or a familiar pattern drifts back to the previous approach unless the doc says what changed and why.
+- **Replacement**: a **Why:** is required. An agent meeting old code, a partial migration, or a familiar pattern drifts back to the previous approach unless the doc says why it changed. The Why states that reason in the line itself: what the old rule cost, from a source a reader can check. When a doc already gives the reason, such as the author's **Why:** on the rule this one follows, carry it over word for word, as `/brief` does. A link to the doc that holds the reason is not a reason, and neither is a restatement of what changed: runs that had read `auth.md`, whose **Why:** reads "a leaked session token stayed valid for a month", wrote "replaces the session token in `X-Session`; see [auth](../architecture/auth.md) for the token model" and "retired when auth moved to short-lived bearer access tokens". With no source, write what the rule replaces followed by `reason not recorded`.
 - **New rule**: a **Why:** is required when the rule departs from a common default, and belongs whenever a contributor reading the rule cold would ask "why?".
 - **Clarification** and **Removal**: a **Why:** only when a specific incident or constraint drove the change.
 
@@ -86,7 +86,7 @@ Then present the proposed changes, grouped by type:
 
 Update `docs/<category>/<file>.md`:
 - <Replace | Add | Clarify | Remove> "<old wording>" with "<new wording>"
-  **Why:** <one line — required for replacements>
+  **Why:** <one line: the reason itself, from its source — required for replacements>
 
 Update `docs/<category>/_index.md`:
 - <summary line to change>
@@ -114,8 +114,10 @@ For each approved change:
    - **F** freshness: an `Updated YYYY-MM-DD` stamp older than its file's last commit.
    - **S** structure in the docs this change touched: dead links, orphans, a folder with docs and no `_index.md`, an index entry with no summary, a file over the contract's limit.
    - **N** new claims: each rule line the change added to the docs, this debrief's own edits included, with its file and line. A **Why:**'s text, headings, index entries, and lines of two words or fewer are left out; past 40, the rest are listed without an ID, to check all the same.
+   - **W** Why lines: each **Why:** the change added, this debrief's own included, with its file and line. Its verdict names where the reason comes from: the `file:line`, the commit, or the user's words that give it, or `reason not recorded`; `FIX` a Why that gives no reason (see Step 3). `--verdicts` refuses a Why verdict that names no source.
+   - **A** axes: one for every cross-cutting axis, with its `last audited:` date and today's; each is judged by the axis audit below.
 
-   Structure faults in docs the change did not touch are listed as standing, with no ID and no verdict; they are where the incremental structural improvements below come from. It also lists the cross-cutting axes with their `last audited:` dates, for the axis audit.
+   Structure faults in docs the change did not touch are listed as standing, with no ID and no verdict; they are where the incremental structural improvements below come from.
 2. **Judge every finding — the judge half.** Give each ID one line, `<ID> FIX <what you changed>` or `<ID> JUSTIFY <reason>`, and send them on stdin; there is no file to write:
 
    ```
@@ -125,19 +127,25 @@ For each approved change:
    EOF
    ```
 
-   A reason to keep a hit: a frozen artifact, or the same word in a different sense (a rule that bans "resets" legitimately contains the word). For an **N** finding, check the claim against the code and against what it names: `JUSTIFY` with the `file:line` that bears it out, or with why no code can, such as a policy or planned work; `FIX` with what was wrong, when the code says otherwise or the claim names something that does not exist. Make the fixes, with the user's confirmation for any that change a rule's substance.
+   A reason to keep a hit: a frozen artifact, or the same word in a different sense (a rule that bans "resets" legitimately contains the word).
+
+   For an **N** finding, check every claim the line makes, each against the code and against what it names. A line can hold several, and a part carried over from the old doc is a claim of the line you wrote. `JUSTIFY` with the `file:line` that bears out each claim, or with why no code can, such as a policy or planned work; "unchanged from the prior doc" and "nothing contradicts it" bear nothing out. `FIX` with what was wrong, when the code says otherwise or the claim names something that does not exist, and cut, or mark unverified, any part no line bears out. A run kept "Each entry row holds `id`, `account`, `posted_on`, and `amount_minor` … built by `entry()` in `src/ledger.js`" on "src/ledger.js:4 entry() builds amount_minor via toCents; id/posted_on columns unchanged from the prior doc", and `entry()` sets only `account` and `amount_minor`.
+
+   Make the fixes, with the user's confirmation for any that change a rule's substance. The **A** findings wait for the axis audit below, so `--verdicts` names them as unjudged until it is done.
 3. **Cover the detector's blind spots yourself:**
    (a) **session-decision terms**: vocabulary retired by THIS session's decisions that isn't on disk yet (a diff cannot see chat); grep the corpus for each;
    (b) **semantic staleness and absences**: read the two or three most-edited docs end to end, hunting for dead-model semantics written in fresh words and for missing entries (an incomplete list has no string to grep for);
    (c) **inconsistencies and cross-references**: do any docs contradict each other, and do related docs in different categories link each other?
 
-**Cross-cutting axis audit (one axis per debrief):**
+**Cross-cutting axis audit (every axis, every debrief):**
 
-4. Take the axes from the sweep's axes section. Select ONE: if `$ARGUMENTS` names one, use it; otherwise prefer the axis most implicated by this task's diff; otherwise the least-recently-audited. If the section is missing, derive candidate axes from the corpus (recurring nouns and shared resources across `_index.md` summaries), confirm them with the user, and create the section in the contract's format.
-5. Sweep the whole corpus for rules touching the selected axis, regardless of category: use `_index.md` summaries to shortlist, then read the matches. Evaluate whether the rules *compose*: rules can be individually accurate yet coexist badly (e.g. "cache API responses for 1 hour" and "account deletion propagates within 15 minutes" conflict without either being wrong). For each bad composition, present the applicable resolutions via AskUserQuestion — amend rule A to respect rule B, amend rule B, keep both and add an explicit precedence carve-out cross-referenced from both docs, or defer as an open item when the tension needs a code or product decision outside debrief's scope — with your recommended option first and its reasoning attached. Never pick a winner silently: which rule bends is a business tradeoff, not a doc fix. Classify the chosen resolution per Step 3 (amendments are Replacements and require a **Why:** recording what lost and why).
-6. Update the selected axis's `last audited:` date. If the task revealed a new cross-cutting concern, propose adding it to the list.
+4. The sweep raises an **A** finding for every axis in `docs/_index.md`. If the section is missing, derive candidate axes from the corpus (recurring nouns and shared resources across `_index.md` summaries), confirm them with the user, create the section in the contract's format, and sweep again.
+5. Audit the axes as a task of its own, after this debrief's doc edits, so it reads the docs as they now stand: dispatch a subagent to run the `audit-axes` skill with `--report` in this repo and return its report as its answer. The report gives, for every axis, the rules compared by `file:line`, and each conflict, rules that each hold but cannot both hold together, with its resolutions and a recommendation. With no subagent tool, run `audit-axes --report` yourself. When `audit-axes` is not installed, tell the user: installing it, or accepting the axes unaudited with `--mark --accept-unjudged`, is their call.
+6. Put each conflict to the user via AskUserQuestion with the resolutions the report gives, its recommended one first with its reasoning. Never pick a winner silently: which rule bends is a business tradeoff, not a doc fix. Classify the chosen resolution per Step 3 (amendments are Replacements and require a **Why:** recording what lost and why).
+7. Give each **A** finding its verdict once its axis is settled: `JUSTIFY` naming the rules compared, by `file:line`, when they compose; `FIX` naming the resolution carried out, or the open item it became. `--verdicts` refuses an axis verdict that names no rule by `file:line`, unless it starts `no rule`.
+8. Set every axis's `last audited:` to the date the sweep prints as today; `--mark` refuses while an axis shows another. If the task revealed a new cross-cutting concern, propose adding it to the list.
 
-**Why:** debrief's traversal is diff-scoped, so rules in docs never read together can conflict undetected; auditing one persisted axis per run bounds the cost while coverage accumulates across sessions.
+**Why:** debrief's traversal is diff-scoped, so rules in docs never read together can conflict undetected. Debrief audited one axis per run, chosen by the agent, and nothing checked the choice: in recorded runs an axis the change broke stayed `never` audited. Every axis is now audited on every debrief, in a subagent so its reading stays out of the debrief's own context, and the mark waits for each axis's verdict and date.
 
 **Incremental structural improvements (max 1-2 per debrief):** propose one or two small fixes alongside the content updates, taken from the sweep's standing faults or from structure that doesn't match the contract, such as a missing index, a dead link, or a doc in the wrong category. Do not attempt a full restructure; if the structure needs significant work (missing categories, docs scattered outside `docs/`), recommend `/setup-docs` for a dedicated pass.
 
@@ -145,7 +153,7 @@ For each approved change:
 
 Before writing the summary, assume the user's next message will be: "double-check for stale items and cross-cutting concerns, just to be extra sure." Run that follow-up NOW, inside this debrief: re-run the sweep (the fixes just made may themselves have referrers), re-grep your session-decision terms, and take fresh full reads of the most-edited docs, deliberately trying to prove the first pass missed something. Fold anything found into this debrief's fixes. The quality bar for this skill is that a real "be extra sure" follow-up finds no stale or wrong statement in the docs; an open item it adds, such as work the code has not done yet, is not a miss.
 
-Then run `doc-sweep.sh --verdicts -` with a line for each ID the re-sweep added; the verdicts already given still count:
+Then judge the **N** findings again, every one, as the follow-up would: read the `file:line` each verdict cites, and check the line's every claim against it, as Step 5 says. A first-pass `JUSTIFY` is the verdict a follow-up overturns: in recorded runs the second pass kept "unchanged from the prior doc" because the line had not changed, and the user's next message caught it. Send a fresh line for each **N** finding, since the latest line for an ID wins, and a line for each ID the re-sweep added, with `doc-sweep.sh --verdicts -`:
 - **exit 0**: every finding is judged; write the summary.
 - **exit 2**: it names each finding with no verdict or no reason. Send those lines, then rerun. If it stops a second time on a finding you cannot judge, ask the user about that finding.
 - **exit 3**: no sweep ran in this worktree; run the sweep, then the check.
@@ -155,7 +163,7 @@ Present a final summary:
 - Docs created (with brief description)
 - Health check results: each finding's ID and verdict, the `--verdicts` result, and the blind-spot checks with the grep or read behind each. "Checked, no issues" with no named check is not a result; it is the exact failure this skill exists to prevent.
 - Second-pass findings: what the re-sweep caught, or "nothing; first pass held"
-- Axis audited, with any coexistence findings
+- Axes audited: every axis, with its verdict, and each conflict with the resolution chosen
 - Any open items that need attention later
 
 When the debrief is complete, commit the doc fixes, staging only the doc paths this debrief edited, never `git add -A` or `.`, so other work in the tree stays out; then run `doc-sweep.sh --mark` so the next debrief's diff starts from here. When the code the fixes describe is itself uncommitted, leave the fixes beside it for the user to commit together, and mark anyway: the mark records HEAD, so the uncommitted changes come back in the next debrief. Say so in the summary. It refuses with exit 2 while a finding of this debrief has no verdict: send the missing lines with `--verdicts -` and mark again. `--mark --accept-unjudged` sets the mark with findings unjudged; that is the user's call, so use it only when the user says to.
