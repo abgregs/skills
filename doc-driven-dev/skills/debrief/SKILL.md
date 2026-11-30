@@ -1,9 +1,9 @@
 ---
 name: debrief
-description: Post-task debrief. Reviews code changes against project docs, proposes doc updates for new patterns or convention changes, and maintains doc health. Use after completing any non-trivial code task.
+description: Reviews a change set against the project docs before it is merged, proposes doc updates for new patterns or changed conventions, checks doc health, and commits the fixes. Use when the user asks to open or update a pull request, merge a branch, or push to the default branch, and run it before that step; also when the user asks to debrief or to check the docs against recent changes.
 ---
 
-You have just completed a code task. Now review the changes against project documentation to ensure docs stay aligned with the codebase.
+You are reviewing a change set against the project docs, usually before it leaves its branch through a pull request, a merge, or a push to the default branch. Make the docs match the code.
 
 **Context:** $ARGUMENTS
 

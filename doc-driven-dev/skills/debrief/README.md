@@ -9,7 +9,7 @@ Post-task debrief. Reviews the code changes just made against the project docs, 
 /debrief <range or notes>  # a range such as origin/main..HEAD, or other context
 ```
 
-Run it after any non-trivial code task. Doc edits are confirmed with you before they are made; nothing is deleted without approval.
+Run it before a change set leaves its branch: a pull request, a merge, or a push to the default branch. The agent starts it on its own when you ask for one of those, and `/git-create-pr` runs it first when it is installed. Doc edits are confirmed with you before they are made; nothing is deleted without approval.
 
 ## What it produces
 
