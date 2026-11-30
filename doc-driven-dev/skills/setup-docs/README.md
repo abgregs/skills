@@ -9,7 +9,7 @@ Bootstraps or audits a project's `docs/` folder. Explores the codebase for evide
 /setup-docs <focus>      # narrow to a category or concern
 ```
 
-Interactive throughout. Existing docs are reorganized rather than rewritten, and nothing is removed without approval.
+It runs only when you invoke it; the agent never starts it on its own. Interactive throughout. Existing docs are reorganized rather than rewritten, and nothing is removed without approval.
 
 ## What it produces
 

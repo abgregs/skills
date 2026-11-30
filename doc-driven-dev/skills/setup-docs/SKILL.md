@@ -1,6 +1,7 @@
 ---
 name: setup-docs
 description: Bootstrap or audit the docs/ folder structure for a project. Explores the codebase, interviews the user about conventions, and builds out documentation incrementally. Use when starting a new project or when docs need a major refresh.
+disable-model-invocation: true
 ---
 
 You are setting up or auditing the project documentation structure. Work through this interactively — explore the codebase for evidence, ask the user one question at a time, and build docs incrementally.
