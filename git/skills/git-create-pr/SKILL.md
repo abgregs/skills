@@ -91,17 +91,21 @@ An update rewrites the body only. Its title, base, draft state, reviewers, and l
 
 ## Workflow
 
-### 1. Preflight — run the detector
+### 1. Docs: debrief first, when it is installed
+
+When the `debrief` skill is available, run it before the preflight, so the PR goes up with docs that match the code. Its doc fixes become commits on this branch, and it stops on its own when nothing has changed since its last run. Its questions are its own: they wait for the user even though this skill otherwise runs without prompts. When `debrief` is not installed, or the user says to skip it, go straight to the preflight. Nothing in this skill requires it.
+
+### 2. Preflight — run the detector
 
 Run `bash <skill-base-dir>/scripts/pr-preflight.sh [base]` (the skill's base directory is announced when this skill loads). Pass the base branch when the user named one; otherwise let it resolve the repo default. Every section of its report is labelled. Honor its aborts verbatim. Its `action:` line says what will happen, and its `ship:` line is the command that does it.
 
-### 2. Read the diff
+### 3. Read the diff
 
 Run the `diff:` command the preflight prints, exactly as printed — it is the merge-base diff with generated paths already excluded, so it is both what the PR will show and the smallest version of it worth reading. Commit subjects summarize intent; they are not a substitute for reading the diff.
 
 The preflight reports only what git can prove. Everything a reviewer actually thinks in — which areas this touches, what could break, whether the tests cover it — you name in the body from the diff you just read, not from a label the script guessed. Each `merge risk` line says what it asks of the body; act on each one or drop it on purpose, and leave the line counts out, since GitHub renders those. Decide the diagram here too, by the Diagram rule: name the flow it draws, or why the change takes none. On an update, decide here whether the body needs a change at all (see Updates).
 
-### 3. Write the body
+### 4. Write the body
 
 ```bash
 body="$(mktemp "${TMPDIR:-/tmp}/pr-body.XXXXXX")" && echo "$body"
@@ -122,7 +126,7 @@ EOF
 
 Each run gets its own `mktemp` files, so two sessions never share a body; use the echoed paths in every later command, since shell variables do not carry between calls. Then `Read` the body file back for provenance (see Provenance). `Edit` changes only a file this session has read, so that read is also what lets you fix the body in place later.
 
-### 4. Ship — the format rules are walls, not requests
+### 5. Ship — the format rules are walls, not requests
 
 1. Run the `ship:` command the preflight printed, with the body file's path and, for a new PR, the title file's; an update takes no title:
    ```bash
@@ -136,7 +140,7 @@ Each run gets its own `mktemp` files, so two sessions never share a body; use th
    - **Exit 5, the push or `gh` failed outside any hook**: nothing in the body fixes it; ship once more in case the network dropped it.
 
    When the line says the stop repeats the last one on this body, rewriting has stopped helping: hand back, showing the user the body and the output.
-2. Report the PR URL and the diagram decision from step 2 in one line: the flow it draws, or why the change takes none.
+2. Report the PR URL and the diagram decision from step 3 in one line: the flow it draws, or why the change takes none.
 3. When the diff changes something a person sees — UI, rendered pages, emails, CLI output — name each spot where a screenshot would help the reviewer, then stop. Screenshots are the user's choice, never a gate on opening the PR: they can attach images in GitHub themselves, or send hosted URLs for you to add under `Verified:`. To add them, run the preflight again, which now reports the open PR and its `keep:` lines, then edit the body and run the ship command it prints.
 
 ## Guardrails

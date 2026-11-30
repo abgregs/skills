@@ -9,6 +9,8 @@ A skill for opening and updating pull requests in plain technical English: each 
 /git-create-pr develop     # override the base branch
 ```
 
+When the [`debrief`](../../../doc-driven-dev/skills/debrief) skill is installed, it runs first, so the PR goes up with docs that match the code; its questions wait for you. Without it, or when you say to skip it, the PR goes up without it.
+
 Autonomous: it decides the title and body, then ships them through one gate that runs the preflight again, lints the body, and only on a clean result pushes and runs `gh pr create` or `gh pr edit`. Each stop names its cause and what to do; a preflight abort, a stop that repeats, and a failure no rewrite fixes come back to you.
 
 ## What it produces

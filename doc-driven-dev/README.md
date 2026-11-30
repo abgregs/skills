@@ -52,24 +52,13 @@ docs/
 └── planning/              # Active and future work
 ```
 
-Each folder has an `_index.md` with entries and summaries. Files are kebab-case, single-topic, max 150 lines. The full rules (index entries, the line limit, when a rule needs a **Why:**, and the axes line format) are the docs contract that opens each skill's `SKILL.md`; the repo's `scripts/check-shared-blocks.sh` keeps the three copies identical, and `scripts/test-doc-driven-dev.sh` tests the skills' detectors.
+Each folder has an `_index.md` with entries and summaries. Files are kebab-case, single-topic, max 150 lines. The full rules (index entries, the line limit, when a rule needs a **Why:**, and the axes line format) are the docs contract that opens each skill's `SKILL.md`; the repo's `scripts/check-shared-blocks.sh` keeps the four copies identical, and `scripts/test-doc-driven-dev.sh` tests the skills' detectors.
 
 **Everything under `docs/` is read and checked.** The skills read every Markdown file there, in folders they did not create too, and check it against each change. New rules go to the docs the skills maintain, as a rule with its **Why:**. A folder you maintain yourself, such as ADRs in `docs/decisions/`, follows the docs contract's structure, and debrief keeps a frozen record as it is, with a one-line verdict, when the code has moved past it.
 
 The root `_index.md` also holds a **cross-cutting axes** list — concerns whose rules span multiple docs (data lifecycle, caching, auth, time handling, etc.), bootstrapped by `/setup-docs` and confirmed by you. Each `/debrief` audits every axis across the whole corpus, through `/audit-axes` in a subagent, to catch rules that are individually correct but coexist badly (e.g. a caching TTL that violates a data-deletion SLA); the sweep raises each axis as a finding, so none is skipped. Run `/audit-axes` on its own to audit the docs with no change at all. Single-topic docs keep per-task reading cheap, but that same fragmentation hides conflicts between files; the axis audit is the counterweight.
 
-**Start with `/setup-docs`** to bootstrap this structure for a new project, then use `/brief` before tasks and `/debrief` after.
-
-### Recommended CLAUDE.md integration
-
-Add this to your project's `CLAUDE.md` to make the workflow automatic:
-
-```markdown
-## Documentation-Driven Workflow
-
-**Before any non-trivial code task:** Run `/brief` to discover relevant docs and plan.
-**After any non-trivial code task:** Run `/debrief` to review changes against docs.
-```
+**Start with `/setup-docs`** to bootstrap this structure for a new project, then use `/brief` before tasks and `/debrief` before a change set leaves its branch: a pull request, a merge, or a push to the default branch. `/setup-docs` runs only when you invoke it; the agent picks up `/brief` and `/debrief` from their descriptions, and `/git-create-pr` runs `/debrief` first when it is installed.
 
 ## License
 
