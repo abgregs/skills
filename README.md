@@ -9,6 +9,7 @@ A collection of AI coding skills organized by skill group. Each group is a cohes
 | [doc-driven-dev](./doc-driven-dev/) | `/brief`, `/debrief`, `/setup-docs`, `/audit-axes` | Keep docs aligned with code |
 | [git](./git/) | `/git-commit`, `/git-create-pr` | Commits that each stand alone, and pull requests written from the diff |
 | [scope-shaping](./scope-shaping/) | `/sweep` | Widen narrowly-stated tasks to cover related work in the same domain |
+| [skill-craft](./skill-craft/) | `/improve-skill-architecture` | Review how a skill is built, and make what it promises checked rather than hoped for |
 
 ## Install
 
@@ -77,10 +78,15 @@ skills/
 │       ├── git-commit/
 │       └── git-create-pr/
 │
-└── scope-shaping/               # skill group
+├── scope-shaping/               # skill group
+│   ├── README.md
+│   └── skills/
+│       └── sweep/
+│
+└── skill-craft/                 # skill group
     ├── README.md
     └── skills/
-        └── sweep/
+        └── improve-skill-architecture/
 ```
 
 ## Skill layout
