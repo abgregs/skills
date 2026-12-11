@@ -35,14 +35,19 @@ Walk every probe against the skill. Each one names a symptom; explore from it ra
 4. **Seam leak.** Where does one part lean on another's internals: prose quoting what a script covers, evidence tied to a version by a sentence, a block copied across skills with no guard?
 5. **Untested claim.** Which README claim or rule does no script test or evidence case cross? A check that holds a claim is not evidence that the check works: the claim is crossed only when a test or a recorded run makes that check fire, so find the test case for each claim a lint or script holds. A gap the evidence lists under Not covered still counts here, unless a test crosses it.
 6. **Altitude.** Is judgment in prose, and every rule a script could count in a script?
-7. **Jidoka.** For each rule a check can decide that guards an action: does a check stop the action before it takes effect? When it stops, can the agent tell why from the output alone, each cause with its own exit code or label? Does the skill say what to do with each stop, and when to hand the run to the user? Does a stop that recurs across recorded runs reach the maintainer, so the rule or the check changes? Read what the agent changed to clear it. A fix it makes after every such stop belongs in the skill's instructions, so the first draft passes; a check that misreads the line is fixed in the check; a limit the agent cannot measure while writing, such as a character count, stays with the wall. This probe covers rules a check can decide; wording holds the rest.
+7. **Jidoka.** For each rule a check can decide that guards an action: which rung of the remedy ladder holds it, and does the skill use that rung? A missing wall is a finding only when wording and construction cannot hold the rule. Where a wall stands: when it stops, can the agent tell why from the output alone, each cause with its own exit code or label? Does the skill say what to do with each stop, and when to hand the run to the user? Does a stop that recurs across recorded runs reach the maintainer, so the rule or the check changes? Read what the agent changed to clear it. A fix it makes after every such stop belongs in the skill's instructions, so the first draft passes; a check that misreads the line is fixed in the check; a limit the agent cannot measure while writing, such as a character count, stays with the wall. This probe covers rules a check can decide; wording holds the rest.
 8. **Composition.** For each link the inventory's composition section lists, in either direction: does it earn its place, and does it hold the six rules for a link? Read [`references/COMPOSITION.md`](references/COMPOSITION.md) whenever the section names a skill; with none named, the probe's reason is "no links".
 
 ## What deep looks like
 
 The fixes these probes lead to, each tested on a real skill.
 
-- **Walls where they fit.** A rule a check can decide is checked before the action takes effect. A rule that needs judgment is deepened by its wording and checked by recorded runs.
+- **The remedy ladder.** A rule a check can decide takes the cheapest rung that holds it:
+  1. **Wording**, when the agent can follow the rule while writing. A first failure is evidence about the instruction: sharpen it.
+  2. **Construction** (*poka-yoke*): code produces the value or narrows the input, so the wrong thing cannot be written and nothing is left to check.
+  3. **A wall with its hand-back** (*jidoka*), for what the lower rungs leave: an action that is hard to undo or reaches other people (a push, a PR, a publish), a limit the agent cannot measure while writing, or a slip that persists once the wording is clear.
+
+  Each wall adds exit codes, a rule per stop, and a retry loop to the agent's interface, so a card that proposes one says why the lower rungs do not hold. A rule that needs judgment is deepened by its wording and checked by recorded runs.
 - **Every stop hands back.** A wall's output names the rule and the line that stopped the action, each cause has its own exit code or label, and the skill says what the agent does with each, up to when it stops retrying and asks the user.
 - **Recurring stops move upstream.** The fix an agent makes after the same stop on run after run is written into the skill's instructions, so the first draft passes and the wall catches only the slip.
 - **Facts cross the seam as data.** One script hands the next its facts in a file; the agent never carries a path, a number, or a flag from one call to another.
@@ -87,7 +92,7 @@ Write the report as a single HTML file in the OS temp directory, following [`ref
 
 ### 5. Take on the pick
 
-Change the skill so the fix is a wall where it can be one, and a short rule in the right block where it must stay judgment. Then:
+Change the skill at the rung the remedy ladder picks: wording, construction, or a wall, with a short rule in the right block where it must stay judgment. Then:
 
 - add a case to the skill's tests that fails without the change, and break the code once to see it fail;
 - when the change alters what the agent does, rerun the evidence cases it touches and record the batch with the skill's new hash;

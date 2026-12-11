@@ -14,13 +14,13 @@ User-invoked only: the agent never starts it on its own, so it costs nothing in 
 
 - An inventory of everything about the skill a script can count, run first, so the review's judgment starts from facts rather than a skim
 - A self-contained HTML report in your temp directory, opened for you: one card per candidate with a before-and-after diagram, the probe that found it, its evidence, and a strength (Strong only when something beyond reading backs it), ending on a top recommendation
-- Then, for the candidate you pick, the change itself: a script check where the rule can be one, a short rule where it must stay judgment, a test that fails without the change, and a rerun of any recorded evidence it touches
+- Then, for the candidate you pick, the change itself: clearer wording, code that produces the value, or a check that stops the agent, whichever is the cheapest that holds the rule, a test that fails without the change, and a rerun of any recorded evidence it touches
 
 It edits nothing until you pick.
 
 ## The lens
 
-The probes, in the vocabulary of deep modules translated to skills: a scattered decision, a shallow rule (tested by deleting it), a sequence leak, a seam leak, an untested claim, judgment and counting at the wrong altitude, jidoka: whether each check that stops the agent also tells it why and what to do next, and composition: whether each call to another skill earns its place, relies only on that skill's stated promise, and runs without it. Jidoka covers only the rules a check can decide; wording holds the rest. The fixes they lead to (walls where they fit, stops that hand back to the agent, steps that end on a checkable done condition, facts handed between scripts as data, one block per decision, guards that can fail, evidence pinned to the skill it ran on) came from reviewing `git-create-pr` in this repo.
+The probes, in the vocabulary of deep modules translated to skills: a scattered decision, a shallow rule (tested by deleting it), a sequence leak, a seam leak, an untested claim, judgment and counting at the wrong altitude, jidoka: whether each check that stops the agent earns its place over clearer wording or code that produces the value, and tells the agent why it stopped and what to do next, and composition: whether each call to another skill earns its place, relies only on that skill's stated promise, and runs without it. Jidoka covers only the rules a check can decide; wording holds the rest. The fixes they lead to (checks that stop the agent only where wording and code cannot hold the rule, stops that hand back to the agent, steps that end on a checkable done condition, facts handed between scripts as data, one block per decision, guards that can fail, evidence pinned to the skill it ran on) came from reviewing `git-create-pr` in this repo.
 
 ## Files
 
