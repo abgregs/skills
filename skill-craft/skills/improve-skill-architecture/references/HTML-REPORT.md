@@ -39,7 +39,20 @@ Tailwind and Mermaid come from CDNs; everything else is inline. Mermaid draws wh
 
 ## Header
 
-The skill's name and path, the date, and a compact legend: solid box = module, dashed line = seam, red = leak, dark box = deep module. Under it, every probe as a numbered list, so each card's probe badge reads against them, and one line naming the recorded decisions the review honoured.
+The skill's name and path, the date, and a compact legend: solid box = module, dashed line = seam, red = leak, dark box = deep module. Under it, every probe as a numbered list, each by its report label and its plain question from the table below, so each card's probe badge reads against them, and one line naming the recorded decisions the review honoured.
+
+Readers meet the report before the vocabulary, so it names each probe by its report label: plain words first, the term from `SKILL.md` in brackets where the two differ.
+
+| Probe in `SKILL.md` | Report label | Plain question |
+|---|---|---|
+| Scattered decision | Scattered decision | Is one decision pieced together from rules in several places? |
+| Shallow rule | Shallow rule | Does a rule cost more lines than the behaviour it reliably buys? |
+| Sequence leak | Order of steps (sequence leak) | Does something fail because of the order things happen in? |
+| Seam leak | Parts leaning on each other (seam leak) | Does one part depend on another part's internals? |
+| Untested claim | Untested claim | Does a claim or rule go unchecked by any test or recorded run? |
+| Altitude | Prose or script (altitude) | Is judgment left to the prose, and counting given to scripts? |
+| Jidoka | Stop and hand back (jidoka) | Does each check that stops the agent earn its place, say why it stopped, and say what to do next? |
+| Composition | Composition | Does each call to another skill earn its place, and does the skill run without it? |
 
 Then the skill's map: a Mermaid `flowchart` drawn from the inventory's map and composition sections and its list of files outside the skill that name its scripts. One node per file, plus the agent as the client and a node for each other skill, CLI, or outside test the inventory names. Solid edges mean "names"; dashed edges cross a seam: a script rerunning itself with a hand-off, a script running `git` or `gh`, a test calling a script. Draw in red the edges a candidate is about, labelled with its card number, so a reader sees where the findings sit before reading them. Then straight into the candidates.
 
@@ -62,7 +75,7 @@ flowchart LR
 The diagram carries the weight; the prose is sparse and uses the vocabulary without ceremony. Each candidate is one `<article id="cN">`:
 
 - **Title**: names the deepening, such as "Fuse the lint and the ship into one gate".
-- **Badges**: strength (`Strong` emerald, `Worth exploring` amber, `Speculative` slate), the probe that found it, and the evidence kind (`run`, `test`, `contradiction`, `read only`). A `contradiction` card quotes both lines, each with its file and line number.
+- **Badges**: strength (`Strong` emerald, `Worth exploring` amber, `Speculative` slate), the probe that found it by its report label, and the evidence kind (`run`, `test`, `contradiction`, `read only`). A `contradiction` card quotes both lines, each with its file and line number.
 - **Files**: monospaced, `font-mono text-sm`, with line numbers where they help.
 - **Before / After**: the centrepiece, two columns side by side, about 260px tall. Patterns below.
 - **Problem**: one or two sentences. What hurts, with the evidence named.
@@ -142,7 +155,7 @@ flowchart LR
 
 ## Probes with no candidate
 
-A short list after the cards, one line per probe that produced no candidate: the probe's name and the reason step 3 found nothing, such as "Shallow rule: deleting any paragraph or file would change a run, and the inventory found no file nothing names". With the cards' probe badges, this list accounts for every probe, so a reader can tell a probe that came up empty from one that was never walked. When every probe produced a candidate, say so in one line.
+A short list after the cards, one line per probe that produced no candidate: the probe's report label and the reason step 3 found nothing, such as "Shallow rule: deleting any paragraph or file would change a run, and the inventory found no file nothing names". With the cards' probe badges, this list accounts for every probe, so a reader can tell a probe that came up empty from one that was never walked. When every probe produced a candidate, say so in one line.
 
 ## Top recommendation
 
